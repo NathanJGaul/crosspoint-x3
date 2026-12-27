@@ -5,11 +5,6 @@
 
 namespace ota_version {
 
-// Returns true when `candidate` is strictly newer than `current` under SemVer
-// precedence for major.minor.patch and pre-release vs stable (a.b.c-d < a.b.c).
-// Build metadata (`+...`, e.g. `2.1.0+slim`) does not affect precedence, except this fork's
-// `+x3.<n>` release counter: on an equal core and pre-release state the higher counter is newer,
-// and a version without the counter counts as 0.
 inline int x3Counter(const char* version) {
   const char* plus = std::strchr(version, '+');
   int counter = 0;
@@ -17,6 +12,11 @@ inline int x3Counter(const char* version) {
   return 0;
 }
 
+// Returns true when `candidate` is strictly newer than `current` under SemVer
+// precedence for major.minor.patch and pre-release vs stable (a.b.c-d < a.b.c).
+// Build metadata (`+...`, e.g. `2.1.0+slim`) does not affect precedence, except this fork's
+// `+x3.<n>` release counter: on an equal core and pre-release state the higher counter is newer,
+// and a version without the counter counts as 0.
 inline bool isNewerThan(const char* candidate, const char* current) {
   if (!candidate || !current || std::strcmp(candidate, current) == 0) return false;
 

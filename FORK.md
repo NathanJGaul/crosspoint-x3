@@ -27,12 +27,23 @@ stable over pre-release, then the `+x3.<n>` counter (a version without the count
 
 1. Back up the full 16 MB flash first, with the device in download mode:
    `esptool --chip esp32c3 --baud 460800 read_flash 0 0x1000000 x3-backup.bin`
-2. Flash a release image to the first app slot (offset `0x10000`) or flash the whole device with a
-   full image; see [docs/fix-bricked-xteink.md](docs/fix-bricked-xteink.md).
+2. Write a release image to the first app slot and reset the OTA selector, so the bootloader
+   starts the new image even after earlier over-the-air updates left app1 selected:
+   `esptool --chip esp32c3 --baud 460800 write_flash 0x10000 crosspoint-<version>-x3-x4.bin`
+   `esptool --chip esp32c3 erase_region 0xe000 0x2000`
 3. To roll back, write the backup: `esptool --chip esp32c3 write_flash 0 x3-backup.bin`.
+4. Only if the device no longer accepts a USB flash at all, see
+   [docs/fix-bricked-xteink.md](docs/fix-bricked-xteink.md), which programs the flash chip with an
+   external clip. It is a last resort.
 
-A bootloader or partition-table change needs the full-image path. Flashing is done only after a
+A bootloader or partition-table change needs a full-image flash. Flashing is done only after a
 fresh backup and with the owner's consent.
+
+## Library loans (LCP)
+
+Upstream's official releases carry a release key that enrols a device for LCP-protected library
+loans from OPDS catalogs. Releases built here do not have that key, so a device that has not
+already enrolled cannot borrow LCP titles. Everything else is unaffected.
 
 ## Keeping up with upstream
 

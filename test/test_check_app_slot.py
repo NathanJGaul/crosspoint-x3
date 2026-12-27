@@ -23,7 +23,12 @@ def run(size, *extra):
 class AppSlotCheck(unittest.TestCase):
     # Goal: a build leaving under 500,000 bytes of the 6,553,600-byte slot fails.
     def test_slot_and_limit_match_the_partition_table(self):
-        self.assertEqual(check_app_slot.SLOT_BYTES, 0x640000)
+        partitions = Path(__file__).resolve().parents[1] / "partitions.csv"
+        rows = [[c.strip() for c in line.split(",")] for line in partitions.read_text().splitlines()
+                if line.strip() and not line.startswith("#")]
+        app0 = next(row for row in rows if row[0] == "app0")
+        self.assertEqual(check_app_slot.SLOT_BYTES, int(app0[4], 16))
+        self.assertEqual(check_app_slot.SLOT_BYTES, 6_553_600)
         self.assertEqual(check_app_slot.MIN_FREE_BYTES, 500_000)
 
     def test_image_with_exactly_the_minimum_free_passes(self):
