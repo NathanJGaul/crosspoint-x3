@@ -28,7 +28,7 @@ image or the reverse.
 - Version format: `<upstream version>+x3.<n>`, for example `2.1.0+x3.1`. The version lives in
   `platformio.ini` (`[crosspoint] version`). Bump `n` for each fork release.
 - A release is a GitHub release (not a prerelease) whose tag is the version, without a leading
-  `v`. Publishing it runs `.github/workflows/release.yml`, which builds the `gh_release` image and
+  `v`. Publishing it runs `.github/workflows/release.yml`, which builds the `gh_release` and `x4pro-gh_release` images and
   attaches `crosspoint-<version>-x3-x4.bin`, `crosspoint-<version>-x4pro.bin` and `LICENSE`.
 - Release builds keep `CROSSPOINT_SERIAL_TEST_HOOKS` (`CMD:KEY` presses over USB serial) and do
   not set `CROSSPOINT_WAIT_FOR_USB_SERIAL`.
@@ -37,7 +37,7 @@ image or the reverse.
 
 ## Updating a device
 
-On the X3: Settings, then the update entry, over any Wi-Fi. The device reads
+On the X3, X4 or X4 Pro: Settings, then the update entry, over any Wi-Fi. The device reads
 `NathanJGaul/crosspoint-x3` releases/latest, looks for the asset for its own board
 (`crosspoint-<tag>-x3-x4.bin` or `crosspoint-<tag>-x4pro.bin`), and installs it when the tag is newer. `src/network/OtaVersion.h` orders versions by `major.minor.patch`, then
 stable over pre-release, then the `+x3.<n>` counter (a version without the counter counts as 0).
@@ -69,7 +69,7 @@ already enrolled cannot borrow LCP titles. Everything else is unaffected.
 
 ## Keeping up with upstream
 
-Merge upstream release tags into `develop` as merge commits. This fork's CI builds only the X3/X4
+Merge upstream release tags into `develop` as merge commits. This fork's CI builds only the X3/X4 and X4 Pro
 images, so other boards' builds are not checked here.
 
 ## Memory figures

@@ -50,7 +50,7 @@ Repository-local skills live under `.agents/skills/`. Their descriptions identif
 
 ## Human ownership
 
-This is a personal fork of CrossPoint Reader for the Xteink X3 (see [FORK.md](FORK.md)). Its owner owns every change merged here. Working code is not enough: prefer the simplest design
+This is a personal fork of CrossPoint Reader for the Xteink X3 and X4 Pro (see [FORK.md](FORK.md)). Its owner owns every change merged here. Working code is not enough: prefer the simplest design
 that meets the real requirement, fits `SCOPE.md`, and that the owner can maintain.
 
 - Pull requests target this fork's `develop` and are squash-merged by the owner, except merges of
