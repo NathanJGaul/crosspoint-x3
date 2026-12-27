@@ -1,6 +1,6 @@
 name: Compile Release
 
-# Build and attach firmware only after a release is published. The release tag
+# Build and attach firmware (X3/X4 and X4 Pro images) only after a release is published. The release tag
 # is the version, <upstream>+x3.<n>, and supplies both the source revision and
 # the version in the asset name. Publish a release without the prerelease flag.
 
@@ -14,11 +14,17 @@ permissions:
 jobs:
   build-release:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - release_env: gh_release
+            device: x3-x4
+          - release_env: x4pro-gh_release
+            device: x4pro
     env:
       PIO_CORE_VERSION: '6.1.19'
-      PIO_ENV: gh_release
+      PIO_ENV: ${{ matrix.release_env }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -73,22 +79,65 @@ jobs:
       - name: Require free space in the app slot
         run: python3 scripts/check_app_slot.py ".pio/build/${PIO_ENV}/firmware.bin"
 
-      - name: Prepare release assets
+      - name: Prepare firmware asset
+        id: asset
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          version="$RELEASE_TAG"
-          mkdir dist
-          cp ".pio/build/${PIO_ENV}/firmware.bin" "dist/crosspoint-${version}-x3-x4.bin"
-          python3 scripts/build_release_license.py --env "$PIO_ENV" --output dist/LICENSE
+          asset="crosspoint-${RELEASE_TAG}-${{ matrix.device }}.bin"
+          cp ".pio/build/${PIO_ENV}/firmware.bin" "$asset"
+          echo "name=$asset" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare license asset
+        if: matrix.device == 'x3-x4'
+        run: python3 scripts/build_release_license.py --env "$PIO_ENV" --output dist/LICENSE
+
+      - name: Stage license asset
+        if: matrix.device == 'x3-x4'
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-license
+          path: dist/LICENSE
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Stage firmware asset
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.asset.outputs.name }}
+          path: ${{ steps.asset.outputs.name }}
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  publish-release:
+    needs: build-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download firmware assets
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: crosspoint-*.bin
+          merge-multiple: true
+
+      - name: Download license asset
+        uses: actions/download-artifact@v4
+        with:
+          name: release-license
+          path: dist
 
       - name: Attach assets to the release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          version="$RELEASE_TAG"
-          test -f "dist/crosspoint-${version}-x3-x4.bin"
+          for device in x3-x4 x4pro; do
+            test -f "dist/crosspoint-${RELEASE_TAG}-${device}.bin"
+          done
+          test "$(find dist -maxdepth 1 -type f -name 'crosspoint-*.bin' | wc -l)" -eq 2
           test -s dist/LICENSE
-          gh release upload "$RELEASE_TAG" "dist/crosspoint-${version}-x3-x4.bin" dist/LICENSE \
+          gh release upload "$RELEASE_TAG" dist/crosspoint-*.bin dist/LICENSE \
             --repo "$GITHUB_REPOSITORY" --clobber

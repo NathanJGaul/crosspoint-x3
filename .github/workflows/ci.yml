@@ -92,13 +92,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # This fork ships one image for the Xteink X3 and X4: `default` is the
-        # development build, `gh_release` the build that releases publish.
+        # This fork ships an image for the Xteink X3 and X4 and one for the X4 Pro.
+        # Each has a development build and the `gh_release` build that releases publish.
         include:
           - env: default
             asset: firmware.bin
           - env: gh_release
             asset: firmware-release.bin
+          - env: x4pro
+            asset: firmware-x4pro.bin
+          - env: x4pro-gh_release
+            asset: firmware-x4pro-release.bin
     env:
       PIO_CORE_VERSION: '6.1.19'
     steps:

@@ -40,6 +40,8 @@ module.exports = async ({github, context, core}) => {
   const builds = [
     { env: 'default', name: 'firmware.bin', device: 'X3 / X4 development build' },
     { env: 'gh_release', name: 'firmware-release.bin', device: 'X3 / X4 release build' },
+    { env: 'x4pro', name: 'firmware-x4pro.bin', device: 'X4 Pro development build' },
+    { env: 'x4pro-gh_release', name: 'firmware-x4pro-release.bin', device: 'X4 Pro release build' },
   ];
   const artifactResponse =
     await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
