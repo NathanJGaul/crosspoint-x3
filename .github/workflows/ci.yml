@@ -92,39 +92,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Short board-specific names keep pull-request artifacts easy to identify.
-        # The release workflow applies the published crosspoint-<version>-<device>.bin names.
+        # This fork ships one image for the Xteink X3 and X4: `default` is the
+        # development build, `gh_release` the build that releases publish.
         include:
           - env: default
             asset: firmware.bin
-          - env: sticky
-            asset: firmware-sticky.bin
-          - env: x4pro
-            asset: firmware-x4pro.bin
-          - env: x4c
-            asset: firmware-x4c.bin
-          - env: papermono
-            asset: firmware-papermono.bin
-          - env: metalio_eink4
-            asset: firmware-metalio_eink4.bin
-          - env: eego_a4
-            asset: firmware-eego_a4.bin
-          - env: picco
-            asset: firmware-picco.bin
-          - env: metalio_eink4_plus
-            asset: firmware-metalio_eink4_plus.bin
-          - env: onepage
-            asset: firmware-onepage.bin
-          - env: ws397
-            asset: firmware-ws397.bin
-          - env: m5paper_v11
-            asset: firmware-m5paper_v11.bin
-          - env: lilygo_t5s3
-            asset: firmware-lilygo_t5s3.bin
-          - env: papers3
-            asset: firmware-papers3.bin
+          - env: gh_release
+            asset: firmware-release.bin
     env:
-      PIO_CORE_VERSION: ${{ matrix.env == 'metalio_eink4_plus' && '6.2.0' || '6.1.19' }}
+      PIO_CORE_VERSION: '6.1.19'
     steps:
       - uses: actions/checkout@v6
         with:
@@ -178,6 +154,9 @@ jobs:
           set -euo pipefail
           pio run -e ${{ matrix.env }} | tee pio.log
 
+      - name: Require free space in the app slot
+        run: python3 scripts/check_app_slot.py .pio/build/${{ matrix.env }}/firmware.bin
+
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v6
         with:
@@ -222,6 +201,7 @@ jobs:
       - name: Test firmware comment, measurements and i18n generator
         run: |
           python3 -m unittest discover -s test -p test_firmware_stats.py
+          python3 -m unittest discover -s test -p test_check_app_slot.py
           python3 -m unittest discover -s test -p test_i18n_build_conditions.py
           node --test test/firmware_comment.test.js
 

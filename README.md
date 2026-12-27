@@ -1,3 +1,17 @@
+# crosspoint-x3
+
+A personal fork of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader),
+built for the Xteink X3 (and X4). It tracks upstream and adds its own features over time.
+
+- Firmware releases: [Releases](https://github.com/NathanJGaul/crosspoint-x3/releases). Each one carries `crosspoint-<version>-x3-x4.bin`,
+  versioned `<upstream>+x3.<n>`. The device updates itself from Settings over Wi-Fi.
+- How versions, updates, recovery and backups work: [FORK.md](FORK.md).
+- Working on the code: [AGENTS.md](AGENTS.md).
+
+The rest of this page is upstream's README.
+
+---
+
 # CrossPoint Reader
 
 [![Fund contributors](https://img.shields.io/badge/%F0%9F%91%91_Fund_contributors-royalty.dev-BB953A?style=for-the-badge&labelColor=1a1a1a)](https://app.royalty.dev/crosspoint-reader/crosspoint-reader)

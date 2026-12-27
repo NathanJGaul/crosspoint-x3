@@ -32,3 +32,23 @@ TEST(OtaVersion, BuildMetadataDoesNotAffectPrecedence) {
   EXPECT_TRUE(ota_version::isNewerThan("2.1.1", "2.1.0+slim"));
   EXPECT_FALSE(ota_version::isNewerThan("2.1.0", "2.1.1+slim"));
 }
+
+// Fork releases are versioned <upstream>+x3.<n>; the counter orders them on an equal core.
+TEST(OtaVersion, ForkCounterOrdersReleasesOnEqualCore) {
+  EXPECT_TRUE(ota_version::isNewerThan("2.1.0+x3.2", "2.1.0+x3.1"));
+  EXPECT_TRUE(ota_version::isNewerThan("2.1.0+x3.10", "2.1.0+x3.9"));
+  EXPECT_TRUE(ota_version::isNewerThan("2.1.0+x3.1", "2.1.0"));
+
+  EXPECT_FALSE(ota_version::isNewerThan("2.1.0+x3.1", "2.1.0+x3.1"));
+  EXPECT_FALSE(ota_version::isNewerThan("2.1.0+x3.1", "2.1.0+x3.2"));
+  EXPECT_FALSE(ota_version::isNewerThan("2.1.0", "2.1.0+x3.1"));
+}
+
+TEST(OtaVersion, ForkCounterNeverOutranksCoreOrStability) {
+  EXPECT_TRUE(ota_version::isNewerThan("2.2.0+x3.1", "2.1.0+x3.7"));
+  EXPECT_FALSE(ota_version::isNewerThan("2.1.0+x3.9", "2.2.0+x3.1"));
+  EXPECT_TRUE(ota_version::isNewerThan("2.1.0+x3.1", "2.1.0-dev-develop-abc1234"));
+  EXPECT_FALSE(ota_version::isNewerThan("2.1.0-rc+abc1234", "2.1.0+x3.1"));
+  EXPECT_FALSE(ota_version::isNewerThan("2.1.0+x3.0", "2.1.0"));
+  EXPECT_FALSE(ota_version::isNewerThan("2.1.0+x3.", "2.1.0"));
+}
