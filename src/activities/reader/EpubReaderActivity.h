@@ -20,6 +20,7 @@
 #include "ProgressMapper.h"
 #include "ReaderActivity.h"
 #include "ReaderToolbarUi.h"
+#include "ReadingSpeedTracker.h"
 #include "components/OptionPopup.h"
 
 class EpubReaderActivity final : public ReaderActivity {
@@ -98,6 +99,9 @@ class EpubReaderActivity final : public ReaderActivity {
   // off the end state, so this keeps the finished-book handling committed instead
   // of letting the step-back undo it.
   bool bookFinished = false;
+  ReadingSpeedTracker speedTracker;
+  int lastTrackedSpineIndex = -1;
+  int lastTrackedPageNumber = -1;
 
   // Toolbar reader menu (SETTINGS.readerMenuStyle == READER_MENU_TOOLBAR): drawn
   // over the page instead of pushing the full-screen list menu. Select opens the
@@ -330,6 +334,7 @@ class EpubReaderActivity final : public ReaderActivity {
         syncCheckPending(checkSyncOnOpen) {}
   ~EpubReaderActivity() override;
 
+  void onEnter() override;
   void loop() override;
   void prepareForSleep() override;
   void render(RenderLock&& lock) override;

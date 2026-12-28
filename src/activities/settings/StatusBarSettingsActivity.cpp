@@ -10,6 +10,7 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "SettingLabels.h"
+#include "activities/reader/ReadingSpeedTracker.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 
@@ -22,6 +23,7 @@ namespace {
 enum MenuItem {
   ITEM_CHAPTER_PAGE_COUNT = 0,
   ITEM_BOOK_PROGRESS_PERCENTAGE,
+  ITEM_TIME_LEFT,
   ITEM_PROGRESS_BAR,
   ITEM_PROGRESS_BAR_THICKNESS,
   ITEM_TITLE,
@@ -36,9 +38,10 @@ constexpr int FULL_MENU_ITEMS = ITEM_COUNT;  // Items shown when RTC is availabl
 static_assert(FULL_MENU_ITEMS == StatusBarSettingsActivity::MAX_STATUS_BAR_ITEMS,
               "keep StatusBarSettingsActivity::MAX_STATUS_BAR_ITEMS in sync with ITEM_COUNT");
 
-const StrId menuNames[FULL_MENU_ITEMS] = {
+constexpr StrId menuNames[FULL_MENU_ITEMS] = {
     StrId::STR_CHAPTER_PAGE_COUNT,
     StrId::STR_BOOK_PROGRESS_PERCENTAGE,
+    StrId::STR_TIME_LEFT,
     StrId::STR_PROGRESS_BAR,
     StrId::STR_PROGRESS_BAR_THICKNESS,
     StrId::STR_TITLE,
@@ -46,6 +49,9 @@ const StrId menuNames[FULL_MENU_ITEMS] = {
     StrId::STR_XTC_STATUS_BAR,
     StrId::STR_CLOCK,
 };
+
+constexpr int TIME_LEFT_ITEMS = CrossPointSettings::STATUS_BAR_TIME_LEFT_COUNT;
+constexpr StrId timeLeftNames[TIME_LEFT_ITEMS] = {StrId::STR_HIDE, StrId::STR_CHAPTER, StrId::STR_BOOK};
 
 constexpr int PROGRESS_BAR_ITEMS = CrossPointSettings::STATUS_BAR_PROGRESS_BAR_COUNT;
 constexpr int PROGRESS_BAR_THICKNESS_ITEMS = CrossPointSettings::STATUS_BAR_PROGRESS_BAR_THICKNESS_COUNT;
@@ -67,6 +73,10 @@ void StatusBarSettingsActivity::onEnter() {
   // Clamp statusBarProgressBar and statusBarTitle in case of corrupt/migrated data
   if (SETTINGS.statusBarProgressBar >= PROGRESS_BAR_ITEMS) {
     SETTINGS.statusBarProgressBar = CrossPointSettings::STATUS_BAR_PROGRESS_BAR::HIDE_PROGRESS;
+  }
+
+  if (SETTINGS.statusBarTimeLeft >= TIME_LEFT_ITEMS) {
+    SETTINGS.statusBarTimeLeft = CrossPointSettings::STATUS_BAR_TIME_LEFT::TIME_LEFT_HIDE;
   }
 
   if (SETTINGS.statusBarProgressBarThickness >= PROGRESS_BAR_THICKNESS_ITEMS) {
@@ -115,6 +125,13 @@ void StatusBarSettingsActivity::handleSelection() {
     case ITEM_BOOK_PROGRESS_PERCENTAGE:
       SETTINGS.statusBarBookProgressPercentage = (SETTINGS.statusBarBookProgressPercentage + 1) % 2;
       break;
+    case ITEM_TIME_LEFT:
+      optionPopup.show(StrId::STR_TIME_LEFT, timeLeftNames, TIME_LEFT_ITEMS, SETTINGS.statusBarTimeLeft,
+                       [this](int idx) {
+                         SETTINGS.statusBarTimeLeft = idx;
+                         SETTINGS.saveToFile();
+                       });
+      return;
     case ITEM_PROGRESS_BAR:
       optionPopup.show(StrId::STR_PROGRESS_BAR, PROGRESS_BAR_IDS, PROGRESS_BAR_ITEMS, SETTINGS.statusBarProgressBar,
                        [this](int idx) {
@@ -156,6 +173,8 @@ void StatusBarSettingsActivity::handleSelection() {
 
 std::string StatusBarSettingsActivity::rowValueText(const int index) {
   switch (index) {
+    case ITEM_TIME_LEFT:
+      return I18N.get(timeLeftNames[SETTINGS.statusBarTimeLeft]);
     case ITEM_PROGRESS_BAR:
       return I18N.get(PROGRESS_BAR_IDS[SETTINGS.statusBarProgressBar]);
     case ITEM_PROGRESS_BAR_THICKNESS:
@@ -231,8 +250,19 @@ void StatusBarSettingsActivity::render(RenderLock&&) {
     title = tr(STR_EXAMPLE_CHAPTER);
   }
 
+  char extraPreviewBuf[32];
+  extraPreviewBuf[0] = '\0';
+  if (SETTINGS.statusBarTimeLeft == CrossPointSettings::TIME_LEFT_CHAPTER) {
+    ReadingSpeedTracker::formatTimeLeft(extraPreviewBuf, sizeof(extraPreviewBuf), 14, tr(STR_UNIT_MINUTE),
+                                        tr(STR_UNIT_HOUR));
+  } else if (SETTINGS.statusBarTimeLeft == CrossPointSettings::TIME_LEFT_BOOK) {
+    ReadingSpeedTracker::formatTimeLeft(extraPreviewBuf, sizeof(extraPreviewBuf), 75, tr(STR_UNIT_MINUTE),
+                                        tr(STR_UNIT_HOUR));
+  }
+  const char* extraPreview = extraPreviewBuf[0] != '\0' ? extraPreviewBuf : nullptr;
+
   // Anchor the preview as a footer directly above the button hints.
-  GUI.drawStatusBar(renderer, 75, 8, 32, title, metrics.buttonHintsHeight, 0, false);
+  GUI.drawStatusBar(renderer, 75, 8, 32, title, metrics.buttonHintsHeight, 0, false, false, false, extraPreview);
 
   renderer.drawCenteredText(UI_10_FONT_ID,
                             renderer.getScreenHeight() - UITheme::getInstance().getStatusBarHeight() -

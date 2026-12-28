@@ -248,6 +248,12 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
   - "Book Bar Only" - Show book progress (as bar)
   - "Full w/ Chapter Bar" - Show status bar with chapter progress (as bar)
 
+- **Reading Time Left** (in **Customise Status Bar**): Show an estimated remaining reading time in the status bar for EPUB books, based on recent forward page-turn pace (falling back to a 45 s/page baseline until enough turns are recorded):
+  
+  - "Hide" (default) - Do not show estimated time left
+  - "Chapter" - Show estimated time remaining in the current chapter
+  - "Book" - Show estimated time remaining in the book
+
 - **Hide Battery %**: Configure where to suppress the battery percentage display in the status bar; the battery icon will still be shown:
   
   - "Never" (default) - Always show battery percentage

@@ -376,6 +376,8 @@ constexpr SettingDef SETTINGS_TABLE[] = {
            StrId::STR_CUSTOMISE_STATUS_BAR),
     toggle(StrId::STR_BOOK_PROGRESS_PERCENTAGE, &S::statusBarBookProgressPercentage, "statusBarBookProgressPercentage",
            StrId::STR_CUSTOMISE_STATUS_BAR),
+    choice(StrId::STR_TIME_LEFT, &S::statusBarTimeLeft, LABELS<StrId::STR_HIDE, StrId::STR_CHAPTER, StrId::STR_BOOK>,
+           "statusBarTimeLeft", StrId::STR_CUSTOMISE_STATUS_BAR),
     choice(StrId::STR_PROGRESS_BAR, &S::statusBarProgressBar, PROGRESS_BAR_IDS, "statusBarProgressBar",
            StrId::STR_CUSTOMISE_STATUS_BAR),
     choice(StrId::STR_PROGRESS_BAR_THICKNESS, &S::statusBarProgressBarThickness, PROGRESS_BAR_THICKNESS_IDS,
