@@ -96,10 +96,10 @@ reopen only after a material design change. Continuation or commit approval alon
 does not establish understanding and ownership.
 
 Give applicable hardware steps with expected results and likely failure signs,
-including orientations, resources, and caches when affected. Hardware testing is
-the human's responsibility and must happen before a PR is opened. Never claim
-hardware verification yourself. Publication follows the root guide's human
-ownership policy and the [Git rule](../../rules/git-workflow.md).
+including orientations, resources, and caches when affected. Hardware testing must
+happen before a PR is merged. Claim hardware verification only for steps actually
+run on the device, and flash only under the owner's consent. Publication follows
+the root guide's human ownership policy and the [Git rule](../../rules/git-workflow.md).
 
 **Done when:** checks and independent reviews cover the final change, no verified
 finding remains, and explicit human acceptance covers the described behavior,

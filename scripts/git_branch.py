@@ -73,7 +73,8 @@ def get_base_version(project_dir):
     if not config.has_option('crosspoint', 'version'):
         warn('No [crosspoint] version in platformio.ini; base version will be "0.0.0"')
         return '0.0.0'
-    return config.get('crosspoint', 'version')
+    # Drop the fork's +x3.<n> suffix: a dev build must read as a pre-release of its core.
+    return config.get('crosspoint', 'version').split('+', 1)[0]
 
 
 def inject_version(env):

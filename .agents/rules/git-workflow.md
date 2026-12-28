@@ -9,10 +9,9 @@ than assuming `origin` is a fork or that an `upstream` remote exists.
 
 - Integration and PR comparisons target `develop`, not `master` or remote HEAD.
 - Authorization follows [human ownership](../../AGENTS.md#human-ownership).
-  Before an explicitly requested push, recheck remotes and use the destination
-  specified by the human. Otherwise prefer the personal-fork remote (`fork`
-  when present); verify its URL rather than assuming a name establishes its role.
-  Ask if the destination is unclear.
+  This repository is the owner's fork; `origin` or the task's saved remote is
+  the fork. Recheck remotes before a push. Never push to the upstream
+  `crosspoint-reader` repository without the owner's say-so.
 - No assistant co-author or generated-by trailers.
 - When adapting/superseding another person's PR, verify the original human
   author and credit them with `Co-Authored-By`; skip bot authors.
@@ -29,12 +28,11 @@ body containing relevant facts and verification. Types match branch prefixes.
 
 ### When to Commit
 
-A local commit requires explicit human approval, completed requested work,
-relevant passing checks, and [firmware-handoff](../skills/firmware-handoff/SKILL.md)
-for firmware/build changes. A pure refactor preserves behavior. Do not commit
+A local commit requires completed requested work, relevant passing checks, and
+[firmware-handoff](../skills/firmware-handoff/SKILL.md) for firmware/build changes. A pure refactor preserves behavior. Do not commit
 experiments, failed builds, build warnings, or ignored outputs; inspect status
 and `.gitignore` before staging. Exclude unrelated user work. Ask if commit
 authorization is unclear.
 
-Hardware testing is required before a PR, not before an approved local commit.
-The human owns hardware results and PR prose/publication.
+Hardware testing on the X3 is required before a PR is merged, not before a
+local commit. The owner approves merges.

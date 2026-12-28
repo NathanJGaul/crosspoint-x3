@@ -50,24 +50,30 @@ Repository-local skills live under `.agents/skills/`. Their descriptions identif
 
 ## Human ownership
 
-A PR is a long-term maintenance commitment. Working code is not enough: prefer the simplest design that meets the real requirement, fits `SCOPE.md`, and can be understood and maintained by its human owner.
+This is a personal fork of CrossPoint Reader for the Xteink X3 and X4 Pro (see [FORK.md](FORK.md)). Its owner owns every change merged here. Working code is not enough: prefer the simplest design
+that meets the real requirement, fits `SCOPE.md`, and that the owner can maintain.
 
-Fully autonomous end-to-end agents are forbidden. Review subagents inspect code,
-diffs, history, and recorded checks only. The main agent owns verification:
-reviewers may not write files (including temporary diagnostics), run tests/builds,
-commit, publish, deploy, or flash.
-
-The human must write PR descriptions; agents may give concise factual notes and test
-results, never ready-to-paste PR prose. Creating/amending local commits requires
-explicit human approval. Push only on an explicit human instruction to push;
-edit/commit approval does not authorize it. Never open or close a PR.
-
-Repository-facing prose: use plain English for non-native readers and standard
-technical terms when clearest. Code comments must be short and useful after merge; follow the
-[comment rules](.agents/rules/coding-standards.md#comment-style).
+- Pull requests target this fork's `develop` and are squash-merged by the owner, except merges of
+  upstream release tags, which are merge commits so upstream authors keep their commits; the pull request
+  title is the squash subject (`type(scope): summary`). Agents may commit to a task branch, push
+  that branch, and open the pull request.
+- Agents never merge, push to `develop`, or tag or publish a release without the owner's explicit
+  approval in the current task.
+- Nothing goes to `crosspoint-reader/crosspoint-reader` (pull requests, issues, comments, pushes)
+  without the owner's explicit say-so for that item.
+- Review subagents inspect code, diffs, history, and recorded checks only. They may not write
+  files (including temporary diagnostics), run tests/builds, commit, publish, deploy, or flash.
+  The main agent owns verification.
+- Flashing a device, and any step that can overwrite device flash, needs a fresh full 16 MB
+  backup first and the owner's consent for that exact step.
+- Secrets (sign-in sessions, DSNs, tokens) are set on the device or in repository secrets and are
+  never committed.
+- Write PR descriptions and commit messages in plain English for non-native readers. Code comments
+  must be short and useful after merge; follow the
+  [comment rules](.agents/rules/coding-standards.md#comment-style).
 
 ## Mandatory firmware handoff
 
-For every logical change that can affect shipped firmware or its build—including C/C++, build configuration, partitions, code-generation sources, translations, and release scripts—the main agent must complete [firmware-handoff](.agents/skills/firmware-handoff/SKILL.md) before declaring the work ready or making an approved local commit. That skill owns the required checks, four independent reviews, bounded follow-up, and explicit human acceptance of behavior, architecture, and maintenance ownership.
+For every logical change that can affect shipped firmware or its build—including C/C++, build configuration, partitions, code-generation sources, translations, and release scripts—the main agent must complete [firmware-handoff](.agents/skills/firmware-handoff/SKILL.md) before declaring the work ready or making an approved local commit. That skill owns the required checks, four independent reviews, bounded follow-up, and explicit owner acceptance of behavior, architecture, and maintenance ownership.
 
-Read-only inquiries, audits, and reviewers do not run implementation handoff. Pure tests, diagnostics, documentation, and host-only Python scripts use a lighter review unless they alter firmware output or its build. Hardware testing remains the human's responsibility and is required before a PR is opened.
+Read-only inquiries, audits, and reviewers do not run implementation handoff. Pure tests, diagnostics, documentation, and host-only Python scripts use a lighter review unless they alter firmware output or its build. Hardware checks on the X3 run over USB under the owner's consent and are required before a PR is merged.
