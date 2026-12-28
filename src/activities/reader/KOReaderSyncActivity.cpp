@@ -40,7 +40,7 @@ constexpr fui::ActionId ACTION_ROW = 1;
 KOReaderSyncActivity::KOReaderSyncActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                            const std::string& epubPath, CrossPointPosition localPosition,
                                            SavedProgressPosition localKoPos, std::string localChapterName,
-                                           const bool pluginEventsOnly)
+                                           const Mode mode)
     : Activity("KOReaderSync", renderer, mappedInput),
       UiAppHost(renderer),
       epubPath(epubPath),
@@ -49,7 +49,7 @@ KOReaderSyncActivity::KOReaderSyncActivity(GfxRenderer& renderer, MappedInputMan
       remoteProgress{},
       remotePosition{},
       localProgress(std::move(localKoPos)),
-      pluginEventsOnly(pluginEventsOnly) {}
+      mode(mode) {}
 
 void KOReaderSyncActivity::ensureEpubLoaded() {
   if (!epub) {
@@ -86,7 +86,12 @@ void KOReaderSyncActivity::saveProgressAndReturn(int spineIndex, int page) {
   returnToReader();
 }
 
-void KOReaderSyncActivity::returnToReader() { activityManager.goToReader(epubPath); }
+bool KOReaderSyncActivity::pageUntouched() const { return mode == Mode::CheckOnOpen && state != SHOWING_RESULT; }
+
+void KOReaderSyncActivity::returnToReader() {
+  // A check that drew nothing left the book page on the panel; repainting it needs no full refresh.
+  activityManager.goToReader(epubPath, /*allowFastInitialRefresh=*/pageUntouched());
+}
 
 bool KOReaderSyncActivity::smartSyncEnabled() const {
   return KOREADER_STORE.getSyncBehavior() == KOReaderSyncBehavior::SMART;
@@ -118,7 +123,7 @@ void KOReaderSyncActivity::onWifiSelectionComplete(const bool success) {
   WiFi.setSleep(false);
   LOG_DBG("KOSync", "WiFi sleep disabled for sync");
 
-  if (pluginEventsOnly) {
+  if (mode == Mode::PluginEventsOnly) {
     {
       RenderLock lock(*this);
       state = SYNCING;
@@ -140,14 +145,22 @@ void KOReaderSyncActivity::onWifiSelectionComplete(const bool success) {
 
   // KOSync requests from CrossPoint do not include a client timestamp.
   performSync();
+
+  // The open check needs no network after the fetch; drop the radio while the prompt waits.
+  if (mode == Mode::CheckOnOpen && state == SHOWING_RESULT) {
+    esp_wifi_stop();
+  }
 }
 
 void KOReaderSyncActivity::performSync() {
   WifiPowerSaveGuard psGuard;
+  // The open check only reads: it skips clippings, bookmarks and reading sessions.
+  const bool withExtensions = mode != Mode::CheckOnOpen;
   // One status line covers the whole exchange: rendering is locked on C3 while it runs.
   {
     RenderLock lock(*this);
-    statusMessage = KOREADER_STORE.getSyncClippings() ? tr(STR_SYNCING_CLIPPINGS) : tr(STR_FETCH_PROGRESS);
+    statusMessage =
+        withExtensions && KOREADER_STORE.getSyncClippings() ? tr(STR_SYNCING_CLIPPINGS) : tr(STR_FETCH_PROGRESS);
   }
   requestUpdateAndWait();
 
@@ -157,16 +170,11 @@ void KOReaderSyncActivity::performSync() {
     RenderLock lock;
     GfxRenderer::FrameBufferLoan loan(renderer);
 #endif
-    pull = syncEngine::pull(epubPath, smartSyncEnabled());
+    pull = syncEngine::pull(epubPath, smartSyncEnabled(), withExtensions);
   }
   documentHash = pull.documentHash;
   if (documentHash.empty() || !pull.extensionsSynced) {
-    {
-      RenderLock lock(*this);
-      state = SYNC_FAILED;
-      statusMessage = documentHash.empty() ? tr(STR_HASH_FAILED) : tr(STR_CLIPPING_SYNC_FAILED);
-    }
-    requestUpdate(true);
+    failSync(documentHash.empty() ? tr(STR_HASH_FAILED) : tr(STR_CLIPPING_SYNC_FAILED));
     return;
   }
   const std::string primaryHash = documentHash;
@@ -179,6 +187,12 @@ void KOReaderSyncActivity::performSync() {
           localProgress.percentage, remoteProgress.percentage, remoteProgress.progress.c_str());
 
   if (result == KOReaderSyncClient::NOT_FOUND) {
+    if (mode == Mode::CheckOnOpen) {
+      LOG_DBG("KOSync", "Open check: no remote progress");
+      returnToReader();
+      return;
+    }
+
     if (smartSyncEnabled()) {
       LOG_DBG("KOSync", "Smart sync: no remote progress found for known document hashes; uploading local %.6f",
               localProgress.percentage);
@@ -197,12 +211,7 @@ void KOReaderSyncActivity::performSync() {
   }
 
   if (result != KOReaderSyncClient::OK) {
-    {
-      RenderLock lock(*this);
-      state = SYNC_FAILED;
-      statusMessage = KOReaderSyncClient::errorString(result);
-    }
-    requestUpdate(true);
+    failSync(KOReaderSyncClient::errorString(result));
     return;
   }
 
@@ -210,12 +219,7 @@ void KOReaderSyncActivity::performSync() {
   hasRemoteProgress = true;
   ensureEpubLoaded();
   if (!epub) {
-    {
-      RenderLock lock(*this);
-      state = SYNC_FAILED;
-      statusMessage = "";
-    }
-    requestUpdate(true);
+    failSync("");
     return;
   }
 
@@ -256,7 +260,14 @@ void KOReaderSyncActivity::performSync() {
 
   const ProgressComparison comparison =
       compareProgress(localPosition, localProgress.percentage, remotePosition, remoteProgress.percentage);
-  if (smartSyncEnabled()) {
+  if (mode == Mode::CheckOnOpen) {
+    if (comparison != ProgressComparison::RemoteAhead) {
+      LOG_DBG("KOSync", "Open check: remote not ahead (result=%d local=%.6f remote=%.6f)", static_cast<int>(comparison),
+              localProgress.percentage, remoteProgress.percentage);
+      returnToReader();
+      return;
+    }
+  } else if (smartSyncEnabled()) {
     LOG_DBG("KOSync", "Smart decision: doc=%s result=%d local=%.6f remote=%.6f remoteXpath=%s mapped=%d/%d",
             primaryHash.c_str(), static_cast<int>(comparison), localProgress.percentage, remoteProgress.percentage,
             remoteProgress.progress.c_str(), remotePosition.spineIndex, remotePosition.pageNumber);
@@ -282,6 +293,20 @@ void KOReaderSyncActivity::performSync() {
     state = SHOWING_RESULT;
 
     selectedOption = comparison == ProgressComparison::LocalAhead ? 1 : 0;
+  }
+  requestUpdate(true);
+}
+
+void KOReaderSyncActivity::failSync(const char* message) {
+  if (mode == Mode::CheckOnOpen) {
+    LOG_ERR("KOSync", "Open check failed: %s", message);
+    returnToReader();
+    return;
+  }
+  {
+    RenderLock lock(*this);
+    state = SYNC_FAILED;
+    statusMessage = message;
   }
   requestUpdate(true);
 }
@@ -343,7 +368,7 @@ void KOReaderSyncActivity::onEnter() {
   app.setScreen(&KOReaderSyncActivity::resultScreen, this);
 
   // Check for credentials first (plugin-events-only mode needs none).
-  if (!pluginEventsOnly && !KOREADER_STORE.hasCredentials()) {
+  if (mode != Mode::PluginEventsOnly && !KOREADER_STORE.hasCredentials()) {
     state = NO_CREDENTIALS;
     requestUpdate();
     return;
@@ -361,23 +386,36 @@ void KOReaderSyncActivity::onEnter() {
 
   // Launch WiFi selection subactivity
   LOG_DBG("KOSync", "Launching WifiSelectionActivity...");
-  startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
+  // The open check must not block the book on the network picker.
+  const auto wifiMode = mode == Mode::CheckOnOpen ? WifiSelectionActivity::ConnectMode::SavedOnly
+                                                  : WifiSelectionActivity::ConnectMode::SavedThenList;
+  startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput, wifiMode),
                          [this](const ActivityResult& result) { onWifiSelectionComplete(!result.isCancelled); });
 }
 
 void KOReaderSyncActivity::onExit() {
   Activity::onExit();
 
-  if (wifiActivated) {
-    WiFi.disconnect(false);
-    delay(30);
-    silentRestartToReader();
+  if (!wifiActivated) return;
+#ifdef BOARD_HAS_PSRAM
+  // Allocations above 4 KB go to PSRAM here, so the reader does not need the
+  // heap-clearing reboot after the check; turning the radio off is enough.
+  if (mode == Mode::CheckOnOpen) {
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_OFF);
+    return;
   }
+#endif
+  WiFi.disconnect(false);
+  delay(30);
+  silentRestartToReader(/*showPopup=*/!pageUntouched());
 }
 
 void KOReaderSyncActivity::chooseResultOption() {
   if (selectedOption == 0) {
     saveProgressAndReturn(remotePosition.spineIndex, remotePosition.pageNumber);
+  } else if (mode == Mode::CheckOnOpen) {
+    returnToReader();
   } else {
     performUpload();
   }
@@ -477,16 +515,21 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
     // Two themed action rows flowing directly below the labels (not anchored to
     // the bottom). Rendered through the list component so they inherit the
     // active theme's row radius, insets, and selection style, matching every
-    // other selectable list in the UI. Apply Remote pulls (download), Upload
-    // Local pushes (upload); the selected row highlights for physical-button
-    // users and tap works either way.
+    // other selectable list in the UI. Apply Remote pulls (download); the second
+    // row uploads local progress, or keeps it in the open check. The selected
+    // row highlights for physical-button users and tap works either way.
     screen.spacer(screen.theme().spaceMd);
     fui::ListItem actions[2];
     actions[0].label = tr(STR_APPLY_REMOTE);
     actions[0].icon = fui::bitmapFromIcon(icon_download_24);
     actions[0].actionValue = 0;
-    actions[1].label = tr(STR_UPLOAD_LOCAL);
-    actions[1].icon = fui::bitmapFromIcon(icon_upload_24);
+    if (mode == Mode::CheckOnOpen) {
+      actions[1].label = tr(STR_KEEP_LOCAL);
+      actions[1].icon = fui::bitmapFromIcon(icon_book_open_24);
+    } else {
+      actions[1].label = tr(STR_UPLOAD_LOCAL);
+      actions[1].icon = fui::bitmapFromIcon(icon_upload_24);
+    }
     actions[1].actionValue = 1;
     fui::ListProps actionProps = makeListProps();
     actionProps.items = actions;
@@ -545,6 +588,9 @@ void KOReaderSyncActivity::buildResultScreen(UiScreen& screen) {
 }
 
 void KOReaderSyncActivity::render(RenderLock&&) {
+  // The open check stays behind the book page until it has something to ask.
+  if (mode == Mode::CheckOnOpen && state != SHOWING_RESULT) return;
+
   renderer.clearScreen();
 
   Rect screen = UITheme::getInstance().getScreenSafeArea(renderer, true, false);

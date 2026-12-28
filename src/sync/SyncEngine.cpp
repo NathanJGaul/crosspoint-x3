@@ -49,14 +49,16 @@ std::string syncEngine::documentId(const std::string& bookPath) {
   return documentIdFor(bookPath, KOREADER_STORE.getMatchMethod());
 }
 
-syncEngine::Pull syncEngine::pull(const std::string& bookPath, const bool smartSync) {
+syncEngine::Pull syncEngine::pull(const std::string& bookPath, const bool smartSync, const bool withExtensions) {
   Pull pull;
   const DocumentMatchMethod method = KOREADER_STORE.getMatchMethod();
   pull.documentHash = documentIdFor(bookPath, method);
   if (pull.documentHash.empty()) return pull;
 
-  pull.extensionsSynced = syncExtensions(bookPath, pull.documentHash);
-  if (!pull.extensionsSynced) return pull;
+  if (withExtensions) {
+    pull.extensionsSynced = syncExtensions(bookPath, pull.documentHash);
+    if (!pull.extensionsSynced) return pull;
+  }
 
   pull.result = KOReaderSyncClient::getProgress(pull.documentHash, pull.remote);
   LOG_DBG("SYNC", "Remote progress: result=%d http=%d doc=%s", pull.result, KOReaderSyncClient::lastHttpCode,

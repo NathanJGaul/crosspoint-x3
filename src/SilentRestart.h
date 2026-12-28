@@ -7,8 +7,10 @@
 // comes back exactly as it was, regardless of the Restore Light on Wake
 // preference.
 
-void silentRestart();            // home screen
-void silentRestartToReader();    // currently-open EPUB (APP_STATE.openEpubPath)
+void silentRestart();  // home screen
+// currently-open EPUB (APP_STATE.openEpubPath); showPopup false keeps the panel as it is
+// until the reader repaints (for callers that drew nothing over the book page).
+void silentRestartToReader(bool showPopup = true);
 void silentRestartToSettings();  // settings screen
 // Reboot into the File Transfer > Join Network flow on a pristine heap, so the
 // WiFi + TLS working set has the contiguous RAM it needs on tight boards. A

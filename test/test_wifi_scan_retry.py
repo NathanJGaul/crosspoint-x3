@@ -9,6 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / "src/activities/network/WifiSelectionActivity.cpp").read_text()
 methods = "void WifiSelectionActivity::startWifiScan(" + source.split("void WifiSelectionActivity::startWifiScan(", 1)[1]
 methods = methods.split("  // Scan complete, process results", 1)[0] + "  ++resultsProcessed;\n}\n"
+# processWifiScanResults() ends auto-connect through this method, so compile the real one.
+methods += "void WifiSelectionActivity::endAutoConnect() {" + source.split("void WifiSelectionActivity::endAutoConnect() {", 1)[1].split("\n}\n", 1)[0] + "\n}\n"
 harness = r"""
 #include <cassert>
 #include <cstdint>
@@ -61,6 +63,10 @@ struct WifiSelectionActivity {
   std::vector<int> networkRowItems;
   size_t realNetworkCount = 0;
   size_t selectedNetworkIndex = 0;
+  enum class ConnectMode { ListOnly, SavedThenList, SavedOnly };
+  ConnectMode connectMode = ConnectMode::SavedThenList;
+  int completions = 0;
+  void onComplete(bool) { ++completions; }
   bool autoConnecting = false;
   bool manualNetworkListRequested = false;
   ListNav listNav;
@@ -71,6 +77,7 @@ struct WifiSelectionActivity {
   void startWifiScan(bool autoScan = false);
   void requestScan();
   void processWifiScanResults();
+  void endAutoConnect();
 };
 """ + methods + r"""
 // Polls like the activity loop does until the scan is read or the list is shown.
@@ -104,6 +111,19 @@ int main() {
   assert(activity.resultsProcessed == 0 && WiFi.scanStarts == 4);
   assert(activity.state == WifiSelectionState::NETWORK_LIST && !activity.autoConnecting);
   assert(activity.networks.size() == 1 && now - started < 3000);
+
+  // Saved-network-only mode (Check Progress on Wake) never shows the list: a radio that never
+  // scans finishes the activity as cancelled.
+  WiFi = FakeWiFi{};
+  WiFi.startsRefused = 100;
+  WifiSelectionActivity savedOnly;
+  savedOnly.connectMode = WifiSelectionActivity::ConnectMode::SavedOnly;
+  savedOnly.startWifiScan(true);
+  for (int i = 0; i < 1000 && savedOnly.completions == 0; ++i) {
+    savedOnly.processWifiScanResults();
+    now += 10;
+  }
+  assert(savedOnly.completions == 1 && savedOnly.state == WifiSelectionState::SCANNING);
 
   // A scan that ran and timed out is not started again.
   WiFi = FakeWiFi{};

@@ -97,7 +97,9 @@ class ActivityManager {
   bool goToLibrary();
   void goToBrowser();
   void goToPlugins();
-  bool goToReader(std::string path, bool allowFastInitialRefresh = false);
+  // checkSyncOnOpen: run the sync progress check once the book is shown. Callers pass the
+  // user's setting for how the book was opened (Check Progress on Open / on Wake).
+  bool goToReader(std::string path, bool allowFastInitialRefresh = false, bool checkSyncOnOpen = false);
   bool goToSleep(bool fromTimeout = false);
   void goToBoot();
   void goToFullScreenMessage(std::string message, EpdFontFamily::Style style = EpdFontFamily::REGULAR);

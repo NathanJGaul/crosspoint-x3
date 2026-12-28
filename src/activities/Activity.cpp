@@ -1,5 +1,7 @@
 #include "Activity.h"
 
+#include <KOReaderCredentialStore.h>
+
 #include "ActivityManager.h"
 
 void Activity::onEnter() { LOG_DBG("ACT", "Entering activity: %s", name.c_str()); }
@@ -12,7 +14,10 @@ void Activity::requestUpdateAndWait() { activityManager.requestUpdateAndWait(); 
 
 void Activity::onGoHome(HomeMenuItem item) { activityManager.goHome(item); }
 
-void Activity::onSelectBook(const std::string& path) { activityManager.goToReader(path); }
+void Activity::onSelectBook(const std::string& path) {
+  activityManager.goToReader(path, /*allowFastInitialRefresh=*/false,
+                             /*checkSyncOnOpen=*/KOREADER_STORE.getCheckOnOpen());
+}
 
 void Activity::startActivityForResult(std::unique_ptr<Activity>&& activity, ActivityResultHandler resultHandler) {
   this->resultHandler = std::move(resultHandler);
