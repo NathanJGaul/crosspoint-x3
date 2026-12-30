@@ -10,7 +10,8 @@ class BmpViewerActivity final : public Activity {
  public:
   // Runs its own grayscale passes over a full-screen image.
   bool wantsGrayFrame() const override { return false; }
-  BmpViewerActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string filePath);
+  BmpViewerActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string filePath,
+                    bool returnToCaller = false);
 
   void onEnter() override;
   void onExit() override;
@@ -24,6 +25,7 @@ class BmpViewerActivity final : public Activity {
   bool saveJpegSleepCover();
 
   std::string filePath;
+  bool returnToCaller = false;
   std::vector<std::string> siblingImages;
   int currentImageIndex = -1;
 };
